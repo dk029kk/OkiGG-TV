@@ -1,10 +1,11 @@
+
 name: Build OkiGG TV
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'OkiGG-TV.zip'
+      - '**.zip'
       - '.github/workflows/build.yml'
 
 jobs:
@@ -15,10 +16,21 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Extrair ZIP
+      - name: Localizar e extrair ZIP
         run: |
+          ZIP=$(find . -type f -iname '*.zip' -not -path './.git/*' | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "ZIP nao encontrado!"
+            exit 1
+          fi
           mkdir projeto
-          unzip -q OkiGG-TV.zip -d projeto
+          unzip -q "$ZIP" -d projeto
+          SETTINGS=$(find projeto -name settings.gradle -type f | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "Projeto Gradle nao encontrado!"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
 
       - name: Configurar Java
         uses: actions/setup-java@v4
@@ -26,16 +38,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Android
+      - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Compilar APK
-        working-directory: projeto
         run: |
-          java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain assembleDebug
+          cd "$PROJECT_DIR"
+          chmod +x gradlew 2>/dev/null || true
+          if [ -f gradlew ]; then
+            ./gradlew assembleDebug
+          else
+            java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain assembleDebug
+          fi
 
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
           name: OkiGG-TV-APK
-          path: projeto/app/build/outputs/apk/debug/*.apk
+          path: projeto/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
