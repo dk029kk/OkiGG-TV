@@ -1,3 +1,4 @@
+
 name: Build OkiGG TV
 
 on:
@@ -37,17 +38,12 @@ jobs:
           gradle-version: '8.9'
 
       - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Instalar componentes e aceitar licencas
         run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager nao encontrado"
-            exit 1
-          fi
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;34.0.0"
+          test -n "$SDKMANAGER" || { echo "sdkmanager nao encontrado"; exit 1; }
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-35" "build-tools;34.0.0"
 
       - name: Compilar APK
         run: |
